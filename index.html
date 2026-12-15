@@ -756,5 +756,48 @@ renderMedia();
 renderMedia();
 })();
 </script>
+  <script>
+(() => {
+  let started = false;
+  let stopped = false;
+
+  function startBGM() {
+    if (started || stopped) return;
+
+    const audio = document.querySelector(
+      '#media-music audio'
+    );
+
+    if (!audio) return;
+
+    audio.loop = true;
+    audio.autoplay = true;
+    audio.volume = 0.3;
+
+    audio.play().then(() => {
+      started = true;
+    }).catch(() => {});
+  }
+
+  document.addEventListener('pause', e => {
+    if (started && e.target.matches('#media-music audio')) {
+      stopped = true;
+    }
+  }, true);
+
+  const observer = new MutationObserver(startBGM);
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
+  document.addEventListener('click', startBGM);
+  document.addEventListener('touchend', startBGM);
+  window.addEventListener('load', startBGM);
+
+  startBGM();
+})();
+</script>
 </body>
 </html>
