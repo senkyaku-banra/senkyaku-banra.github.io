@@ -439,5 +439,322 @@ sync();
 if(!data.theme)style.textContent = '';
 })();
 </script>
+  <script>
+(() => {
+const types = [
+{
+key:'music',
+title:'音楽・オリジナル楽曲',
+bucket:'banra-music',
+mime:'audio/mpeg',
+ext:'mp3',
+limit:10000000,
+tag:'audio'
+},
+{
+key:'videos',
+title:'動画・ムービー',
+bucket:'banra-videos',
+mime:'video/mp4',
+ext:'mp4',
+limit:50000000,
+tag:'video'
+}
+];
+
+const mediaStyle=document.createElement('style');
+mediaStyle.textContent=`
+.media-card{
+border:1px solid currentColor;
+border-radius:12px;
+padding:14px;
+margin:12px 0;
+overflow-wrap:anywhere;
+}
+.media-card audio,
+.media-card video{
+display:block;
+width:100%;
+max-width:100%;
+margin-top:10px;
+border-radius:10px;
+}
+.media-card video{
+max-height:420px;
+background:#000;
+}
+.media-editor{
+border-top:1px solid currentColor;
+margin-top:20px;
+padding-top:15px;
+}
+`;
+document.head.append(mediaStyle);
+
+const create=(tag,text)=>{
+const el=document.createElement(tag);
+if(text)el.textContent=text;
+return el;
+};
+
+const views={};
+const managers={};
+let busy=false;
+
+function items(t){
+return Array.isArray(data[t.key])
+?data[t.key]:[];
+}
+
+function mediaURL(t,item){
+if(!item||typeof item.path!=='string')
+return '';
+if(!/^[a-f0-9-]+\.(mp3|mp4)$/i.test(item.path))
+return '';
+return safeURL(
+db.storage.from(t.bucket)
+.getPublicUrl(item.path).data.publicUrl
+);
+}
+
+async function saveMedia(t,change){
+if(!await authorized()||!loaded)
+throw new Error('管理者ログインを確認してください');
+
+const {data:row,error:readError}=await db
+.from('site_settings')
+.select('content')
+.eq('id',1).single();
+
+if(readError)throw readError;
+
+const content=row.content||{};
+const list=Array.isArray(content[t.key])
+?content[t.key]:[];
+
+const next={
+...content,
+[t.key]:change(list)
+};
+
+const {error,data:saved}=await db
+.from('site_settings')
+.update({
+content:next,
+updated_at:new Date().toISOString()
+})
+.eq('id',1).select('id').single();
+
+if(error||!saved)
+throw error||new Error('保存できませんでした');
+
+data[t.key]=next[t.key];
+renderMedia();
+}
+
+function renderMedia(){
+for(const t of types){
+const view=views[t.key];
+const manager=managers[t.key];
+
+view.replaceChildren();
+manager.replaceChildren();
+
+if(!items(t).length){
+view.append(create('p','現在準備中です。'));
+}
+
+for(const item of items(t)){
+const url=mediaURL(t,item);
+if(!url)continue;
+
+const card=create('div');
+card.className='media-card';
+
+card.append(create('strong',
+item.title||'タイトル未設定'));
+
+const player=create(t.tag);
+player.src=url;
+player.controls=true;
+player.preload='none';
+
+if(t.tag==='video'){
+player.playsInline=true;
+}
+
+card.append(player);
+view.append(card);
+
+const row=create('div');
+row.className='media-card';
+row.append(create('p',
+item.title||'タイトル未設定'));
+
+const del=create('button','削除');
+del.type='button';
+
+del.onclick=async()=>{
+if(busy)return;
+if(!await authorized())return;
+
+if(!confirm('公開一覧から削除しますか？'))
+return;
+
+busy=true;
+del.disabled=true;
+
+try{
+await saveMedia(t,list=>
+list.filter(x=>x.path!==item.path)
+);
+
+const {error}=await db.storage
+.from(t.bucket).remove([item.path]);
+
+$('status').textContent=error
+?'公開一覧から削除しました。ファイル本体の削除には失敗しました。'
+:'削除完了！';
+
+}catch(e){
+$('status').textContent=
+'削除失敗：'+e.message;
+}finally{
+busy=false;
+del.disabled=false;
+}
+};
+
+row.append(del);
+manager.append(row);
+}
+}
+}
+
+for(const t of types){
+const section=create('section');
+section.id='media-'+t.key;
+
+section.append(create('h2','✦ '+t.title));
+
+const view=create('div');
+views[t.key]=view;
+section.append(view);
+
+$('records').after(section);
+
+const navLink=create('a',
+t.key==='music'?'音楽':'動画');
+
+navLink.href='#'+section.id;
+document.querySelector('nav').append(navLink);
+
+const panel=create('div');
+panel.className='media-editor';
+
+panel.append(create('h2',t.title+'の管理'));
+
+const title=create('input');
+title.placeholder='タイトルを入力';
+title.maxLength=100;
+
+const file=create('input');
+file.type='file';
+file.accept=t.mime+',.'+t.ext;
+
+const upload=create('button',
+'アップロード・公開');
+
+upload.type='button';
+
+const message=create('p');
+message.setAttribute('role','status');
+
+const manager=create('div');
+managers[t.key]=manager;
+
+panel.append(
+title,file,upload,message,manager
+);
+
+$('editor').insertBefore(panel,$('save'));
+
+upload.onclick=async()=>{
+if(busy)return;
+if(!await authorized()||!loaded){
+message.textContent='ログインと接続を確認してください';
+return;
+}
+
+const f=file.files[0];
+const name=title.value.trim();
+
+if(!name||!f){
+message.textContent='タイトルとファイルを選んでください';
+return;
+}
+
+if(f.type!==t.mime||
+f.size>t.limit||
+f.size===0){
+message.textContent=
+t.ext.toUpperCase()+'形式・'+
+(t.limit/1000000)+'MB以内にしてください';
+return;
+}
+
+busy=true;
+upload.disabled=true;
+message.textContent='アップロード中...';
+
+const path=crypto.randomUUID()+'.'+t.ext;
+let uploaded=false;
+
+try{
+const {error}=await db.storage
+.from(t.bucket).upload(path,f,{
+contentType:t.mime,
+upsert:false
+});
+
+if(error)throw error;
+uploaded=true;
+
+await saveMedia(t,list=>[
+...list,
+{
+title:name,
+path:path,
+createdAt:new Date().toISOString()
+}
+]);
+
+title.value='';
+file.value='';
+message.textContent='公開完了！';
+
+}catch(e){
+message.textContent='失敗：'+e.message;
+
+if(uploaded){
+message.textContent+=
+' ファイルは保存済みの可能性があります。';
+}
+}finally{
+busy=false;
+upload.disabled=false;
+}
+};
+}
+
+const previousRender=render;
+render=function(){
+previousRender();
+renderMedia();
+};
+
+renderMedia();
+})();
+</script>
 </body>
 </html>
