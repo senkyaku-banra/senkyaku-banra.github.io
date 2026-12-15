@@ -756,47 +756,81 @@ renderMedia();
 renderMedia();
 })();
 </script>
-  <script>
+<script>
 (() => {
-  let started = false;
-  let stopped = false;
+  const gate = document.createElement('div');
 
-  function startBGM() {
-    if (started || stopped) return;
+  gate.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:99999;
+    background:radial-gradient(ellipse,#604077,#130b20);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:24px;
+    transition:opacity .6s;
+    color:#fff5df;
+  `;
 
-    const audio = document.querySelector(
-      '#media-music audio'
-    );
+  gate.innerHTML = `
+    <div style="width:100%;max-width:400px">
+      <div style="color:#e4c477">✦ WELCOME ✦</div>
+      <h1 style="font-size:42px">千客バンラ</h1>
+      <p style="color:#e4c477">千客万来・商売繁盛！</p>
+      <h2>いらっしゃいませ！</h2>
+      <p>笑いとご縁が集まる場所へようこそ。</p>
+      <button id="enterMusic" style="width:100%">
+        ♫ 音楽を聴きながら入店する
+      </button>
+      <button id="enterSilent" style="width:100%;background:transparent;border:1px solid #e4c477;color:#e4c477">
+        音楽なしで入店する
+      </button>
+      <p id="gateStatus">入店準備中...</p>
+    </div>
+  `;
 
-    if (!audio) return;
+  document.body.append(gate);
 
-    audio.loop = true;
-    audio.autoplay = true;
-    audio.volume = 0.3;
+  const musicButton = document.getElementById('enterMusic');
+  const status = document.getElementById('gateStatus');
 
-    audio.play().then(() => {
-      started = true;
-    }).catch(() => {});
+  function ready() {
+    const audio = document.querySelector('#media-music audio');
+    musicButton.disabled = !audio;
+    const message = audio ? '' : '楽曲を読み込み中...';
+    if (status.textContent !== message) {
+      status.textContent = message;
+    }
   }
 
-  document.addEventListener('pause', e => {
-    if (started && e.target.matches('#media-music audio')) {
-      stopped = true;
-    }
-  }, true);
-
-  const observer = new MutationObserver(startBGM);
-
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true
+  const observer = new MutationObserver(ready);
+  observer.observe(document.body,{
+    childList:true,
+    subtree:true
   });
 
-  document.addEventListener('click', startBGM);
-  document.addEventListener('touchend', startBGM);
-  window.addEventListener('load', startBGM);
+  function enter() {
+    observer.disconnect();
+    gate.style.opacity = '0';
+    gate.style.pointerEvents = 'none';
+    setTimeout(() => gate.remove(),600);
+  }
 
-  startBGM();
+  musicButton.onclick = () => {
+    const audio = document.querySelector('#media-music audio');
+    if (!audio) return;
+    audio.loop = true;
+    audio.volume = 0.3;
+    audio.play().then(enter).catch(() => {
+      status.textContent = 'もう一度ボタンを押してください。';
+    });
+  };
+
+  document.getElementById('enterSilent').onclick = enter;
+
+  ready();
 })();
 </script>
 </body>
