@@ -1,0 +1,305 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>千客バンラ｜公式サイト</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(160deg,#35204e,#130b20);color:#fff5df;font-family:sans-serif;line-height:1.8}
+header{text-align:center;padding:65px 15px;border-bottom:2px solid #cba654;background:radial-gradient(ellipse,#604077,transparent)}
+h1{font-family:serif;font-size:48px;color:#f2d184;margin:10px 0;text-shadow:0 3px 15px #000}
+h2{color:#e8c878;font-family:serif}
+.gold{color:#e8c878}
+main{max-width:850px;margin:auto;padding:16px}
+section{background:#ffffff09;border:1px solid #8c7046;border-radius:16px;padding:20px;margin:20px 0}
+nav{display:flex;gap:12px;overflow:auto;padding:15px;background:#21132f;position:sticky;top:0;z-index:2}
+a{color:#efd18a}
+nav a{white-space:nowrap;text-decoration:none}
+button{background:linear-gradient(135deg,#f5dfa0,#b68a36);color:#21132f;border:0;border-radius:10px;padding:12px 18px;font-size:16px;font-weight:bold;margin:5px 0;cursor:pointer}
+input,textarea{width:100%;padding:12px;margin:8px 0;background:#160e22;color:white;border:1px solid #947548;border-radius:8px;font-size:16px}
+textarea{min-height:100px}
+img{max-width:100%;border-radius:14px}
+#portrait{max-height:350px;object-fit:contain}
+.content{white-space:pre-wrap;overflow-wrap:anywhere}
+footer{text-align:center;padding:30px;color:#d6b875}
+[hidden]{display:none!important}
+#status{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+<div class="gold">✦ OFFICIAL STREAMER SITE ✦</div>
+<h1>千客バンラ</h1>
+<div class="gold">千客万来！商売繁盛！</div>
+<p>笑いとご縁が集まる場所</p>
+</header>
+<nav>
+<a href="#profile">自己紹介</a>
+<a href="#events">イベント</a>
+<a href="#schedule">配信予定</a>
+<a href="#news">お知らせ</a>
+<a href="#links">SNS</a>
+<a href="#records">実績</a>
+</nav>
+<main>
+<p id="connection" role="status">接続確認中...</p>
+<section id="profile">
+<h2>✦ 自己紹介・プロフィール</h2>
+<img id="portrait" alt="プロフィール画像" hidden>
+<div id="profileText" class="content"></div>
+</section>
+<section id="events">
+<h2>✦ イベント予定</h2>
+<div id="eventsText" class="content"></div>
+</section>
+<section id="schedule">
+<h2>✦ 配信スケジュール</h2>
+<div id="scheduleText" class="content"></div>
+</section>
+<section id="news">
+<h2>✦ お知らせ</h2>
+<div id="newsText" class="content"></div>
+</section>
+<section id="links">
+<h2>✦ SNS・応援リンク</h2>
+<div id="linkList"></div>
+</section>
+<section id="records">
+<h2>✦ 実績・ランキング</h2>
+<div id="recordsText" class="content"></div>
+</section>
+<section>
+<h2>✦ 企画参加受付</h2>
+<p>受付機能は準備中です。</p>
+</section>
+<section>
+<button id="openAdmin">⚙ 管理者ページ</button>
+<div id="admin" hidden>
+<h2>管理者ログイン</h2>
+<form id="loginForm">
+<input id="email" type="email" placeholder="メールアドレス" required>
+<input id="password" type="password" placeholder="パスワード" required>
+<button type="submit">ログイン</button>
+</form>
+<div id="editor" hidden>
+<h2>サイト編集</h2>
+<label>プロフィール</label>
+<textarea id="editProfile"></textarea>
+<label>プロフィール画像</label>
+<input type="file" id="imageFile" accept="image/*">
+<button id="upload">画像を追加</button>
+<label>イベント予定</label>
+<textarea id="editEvents"></textarea>
+<label>配信スケジュール</label>
+<textarea id="editSchedule"></textarea>
+<label>お知らせ</label>
+<textarea id="editNews"></textarea>
+<label>REALITY URL</label>
+<input id="editReality" type="url">
+<label>X・Twitter URL</label>
+<input id="editX" type="url">
+<label>YouTube URL</label>
+<input id="editYoutube" type="url">
+<label>Amazonほしい物リスト URL</label>
+<input id="editAmazon" type="url">
+<label>実績・ランキング</label>
+<textarea id="editRecords"></textarea>
+<button id="save">クラウドに保存・公開</button>
+<button id="logout">ログアウト</button>
+</div>
+<p id="status" role="status"></p>
+</div>
+</section>
+</main>
+<footer>© 千客バンラ<br>千客万来・商売繁盛！</footer>
+<script>
+const db=window.supabase.createClient(
+'https://iklebgluufzpaqnzwuph.supabase.co',
+'sb_publishable_qHw-zplSiy1BxdmG8lfoaQ_DjtL4fST'
+);
+const adminId='81ab3af0-6b37-4dc5-9e4a-33a079b1fb97';
+const $=id=>document.getElementById(id);
+const defaults={
+profile:'オネエ配信者・千客バンラです！',
+events:'イベント情報は準備中です。',
+schedule:'配信予定は随時更新します。',
+news:'公式サイトへようこそ！',
+records:'実績は随時更新します。',
+reality:'',x:'',youtube:'',amazon:'',image:''
+};
+let data={...defaults};
+let pendingImage='';
+let loaded=false;
+const fields={
+profile:'editProfile',
+events:'editEvents',
+schedule:'editSchedule',
+news:'editNews',
+records:'editRecords',
+reality:'editReality',
+x:'editX',
+youtube:'editYoutube',
+amazon:'editAmazon'
+};
+function safeURL(value){
+try{
+const u=new URL(value);
+return u.protocol==='https:'?u.href:'';
+}catch{return '';}
+}
+function render(){
+for(const k of ['profile','events','schedule','news','records']){
+const v=data[k];
+$(k+'Text').textContent=Array.isArray(v)?
+v.map(x=>Array.isArray(x)?x.join('：'):
+typeof x==='object'&&x!==null?
+[x.date,x.title,x.desc].filter(Boolean).join(' '):
+String(x)).join('\n'):String(v||'');
+}
+const img=safeURL(data.image);
+$('portrait').hidden=!img;
+if(img)$('portrait').src=img;
+$('linkList').replaceChildren();
+for(const [k,label] of [
+['reality','REALITY'],
+['x','X / Twitter'],
+['youtube','YouTube'],
+['amazon','Amazonほしい物リスト']
+]){
+const url=safeURL(data[k]);
+const p=document.createElement('p');
+if(url){
+const a=document.createElement('a');
+a.href=url;
+a.target='_blank';
+a.rel='noopener noreferrer';
+a.textContent=label+' ↗';
+p.append(a);
+}else{
+p.textContent=label+'（準備中）';
+}
+$('linkList').append(p);
+}
+}
+async function load(){
+const {data:row,error}=await db
+.from('site_settings')
+.select('content')
+.eq('id',1).single();
+if(error){
+$('connection').textContent='接続エラー：'+error.message;
+loaded=false;
+return false;
+}
+data={...defaults,...(row.content||{})};
+loaded=true;
+render();
+$('connection').textContent='';
+return true;
+}
+function fill(){
+for(const [k,id] of Object.entries(fields)){
+const v=data[k];
+$(id).value=Array.isArray(v)?
+v.map(x=>Array.isArray(x)?x.join('：'):
+typeof x==='object'&&x!==null?
+[x.date,x.title,x.desc].filter(Boolean).join(' '):
+String(x)).join('\n'):String(v||'');
+}
+pendingImage=data.image||'';
+}
+async function authorized(){
+const {data:{user}}=await db.auth.getUser();
+return user?.id===adminId;
+}
+async function showAdmin(){
+const ok=await authorized();
+$('loginForm').hidden=ok;
+$('editor').hidden=!ok;
+if(ok){
+await load();
+fill();
+}
+}
+$('openAdmin').onclick=async()=>{
+$('admin').hidden=!$('admin').hidden;
+if(!$('admin').hidden)await showAdmin();
+};
+$('loginForm').onsubmit=async e=>{
+e.preventDefault();
+const {error}=await db.auth.signInWithPassword({
+email:$('email').value,
+password:$('password').value
+});
+$('password').value='';
+if(error){
+$('status').textContent='ログイン失敗：'+error.message;
+return;
+}
+if(!await authorized()){
+await db.auth.signOut();
+$('status').textContent='管理者権限がありません。';
+return;
+}
+$('status').textContent='ログイン成功！';
+await showAdmin();
+};
+$('upload').onclick=async()=>{
+if(!await authorized())return;
+const file=$('imageFile').files[0];
+if(!file){
+$('status').textContent='写真を選んでください。';
+return;
+}
+if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)||file.size>5000000){
+$('status').textContent='5MB以内のJPEG・PNG・WebP・GIF画像を選んでください。';
+return;
+}
+const ext=file.type.split('/')[1];
+const path=crypto.randomUUID()+'.'+ext;
+const {error}=await db.storage.from('banra-images').upload(path,file);
+if(error){
+$('status').textContent=error.message;
+return;
+}
+pendingImage=db.storage.from('banra-images').getPublicUrl(path).data.publicUrl;
+$('status').textContent='画像追加成功！保存ボタンで公開します。';
+};
+$('save').onclick=async()=>{
+if(!await authorized()||!loaded){
+$('status').textContent='管理者権限または接続を確認してください。';
+return;
+}
+const next={...data,image:pendingImage};
+for(const [k,id] of Object.entries(fields)){
+next[k]=$(id).value.trim();
+}
+const {data:row,error}=await db.from('site_settings')
+.update({content:next,updated_at:new Date().toISOString()})
+.eq('id',1).select('id').single();
+if(error||!row){
+$('status').textContent='保存失敗：'+(error?.message||'更新できませんでした');
+return;
+}
+data=next;
+render();
+$('status').textContent='クラウド保存完了！';
+};
+$('logout').onclick=async()=>{
+await db.auth.signOut();
+$('editor').hidden=true;
+$('loginForm').hidden=false;
+$('status').textContent='ログアウトしました。';
+};
+render();
+load().then(ok=>{
+if(ok)db.rpc('record_page_view').then(({error})=>{
+if(error)console.warn(error.message);
+});
+});
+</script>
+</body>
+</html>
