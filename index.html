@@ -301,5 +301,143 @@ if(error)console.warn(error.message);
 });
 });
 </script>
+
+
+<script>
+(() => {
+const initial = {
+bg:'#21152f',
+panel:'#38264d',
+accent:'#e4c477',
+text:'#ffffff'
+};
+const colors = [
+'#21152f','#38264d','#62389c',
+'#111111','#333333','#777777',
+'#ffffff','#faf7ee','#e4c477',
+'#b8860b','#b22222','#ff5555',
+'#ff91bd','#ffccdd','#173b70',
+'#3399ff','#87ceeb','#286247',
+'#55aa55','#ff9900','#795438'
+];
+let theme = {...initial};
+const style = document.createElement('style');
+document.head.append(style);
+
+function apply(){
+style.textContent = `
+body{background:${theme.bg};color:${theme.text}}
+section,nav,header,input,textarea{
+background:${theme.panel};
+color:${theme.text};
+border-color:${theme.accent}}
+h1,h2,.gold,a,footer{
+color:${theme.accent}}
+button{
+background:${theme.accent};
+color:${theme.bg}}
+`;
+}
+const panel = document.createElement('div');
+panel.innerHTML = '<h2>🎨 デザイン設定</h2>';
+const labels = {
+bg:'サイトの背景色',
+panel:'各項目の背景色',
+accent:'タイトル・ボタン・枠線',
+text:'文章の色'
+};
+const inputs = {};
+function sync(){
+for(const k of Object.keys(inputs)){
+inputs[k].value = theme[k];
+}
+apply();
+}
+for(const k of Object.keys(labels)){
+const group = document.createElement('div');
+const label = document.createElement('p');
+label.textContent = labels[k];
+group.append(label);
+for(const c of colors){
+const b = document.createElement('button');
+b.type = 'button';
+b.style.cssText =
+'width:34px;height:34px;padding:0;margin:4px;border-radius:50%;border:1px solid #999;background:'+c;
+b.setAttribute('aria-label',c);
+b.onclick = () => {
+theme[k] = c;
+sync();
+};
+group.append(b);
+}
+const picker = document.createElement('input');
+picker.type = 'color';
+picker.style.height = '48px';
+picker.oninput = () => {
+theme[k] = picker.value;
+apply();
+};
+inputs[k] = picker;
+group.append(picker);
+panel.append(group);
+}
+const reset = document.createElement('button');
+reset.textContent = '初期デザインに戻す';
+reset.onclick = () => {
+theme = {...initial};
+sync();
+};
+panel.append(reset);
+$('editor').insertBefore(panel,$('save'));
+
+function linkEvents(){
+const el = $('eventsText');
+const value = el.textContent;
+el.replaceChildren();
+for(const part of value.split(/(https:\/\/[^\s]+)/g)){
+const url = safeURL(part);
+if(url){
+const a = document.createElement('a');
+a.href = url;
+a.textContent = part;
+a.target = '_blank';
+a.rel = 'noopener noreferrer';
+el.append(a);
+}else{
+el.append(document.createTextNode(part));
+}
+}
+}
+
+const originalRender = render;
+render = function(){
+originalRender();
+theme = {...initial};
+for(const k of Object.keys(initial)){
+const c = data.theme?.[k];
+if(/^#[0-9a-f]{6}$/i.test(c||'')){
+theme[k] = c;
+}
+}
+if(data.theme)sync();
+else style.textContent = '';
+linkEvents();
+};
+
+const originalSave = $('save').onclick;
+$('save').onclick = async function(){
+if(!await authorized()||!loaded)return;
+const previous = data.theme;
+data.theme = {...theme};
+await originalSave();
+if($('status').textContent !== 'クラウド保存完了！'){
+data.theme = previous;
+}
+};
+render();
+sync();
+if(!data.theme)style.textContent = '';
+})();
+</script>
 </body>
 </html>
