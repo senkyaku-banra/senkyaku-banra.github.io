@@ -1110,5 +1110,99 @@ body.floating-active section a {
   text-shadow: 0 1px 4px rgba(0,0,0,0.7);
 }
 </style>
+  <script>
+(() => {
+  const editor = document.getElementById('editor');
+  const save = document.getElementById('save');
+
+  const sns = [...document.querySelectorAll('section')]
+    .find(s => s.querySelector('h2')
+      ?.textContent.includes('SNS'));
+
+  if (!editor || !save || !sns) return;
+
+  const agency = document.createElement('div');
+  agency.style.marginTop = '24px';
+  agency.hidden = true;
+  agency.innerHTML = `
+    <h2>✦ 所属事務所</h2>
+    <p><a id="agencyLink" target="_blank"
+      rel="noopener noreferrer"></a></p>
+  `;
+  sns.append(agency);
+
+  const panel = document.createElement('div');
+  panel.innerHTML = `
+    <h2>🏢 所属事務所の設定</h2>
+    <p>事務所名</p>
+    <input id="agencyName" type="text"
+      placeholder="所属事務所の名前">
+    <p>公式サイトURL</p>
+    <input id="agencyURL" type="url"
+      placeholder="https://...">
+    <p id="agencyStatus"></p>
+  `;
+  save.before(panel);
+
+  function showAgency() {
+    const info = data.agency || {};
+    const name = info.name || '';
+    const url = safeURL(info.url || '');
+
+    document.getElementById('agencyName').value = name;
+    document.getElementById('agencyURL').value = info.url || '';
+
+    const link = document.getElementById('agencyLink');
+    agency.hidden = !(name && url);
+    link.textContent = name + ' ↗';
+
+    if (url) link.href = url;
+    else link.removeAttribute('href');
+  }
+
+  const previousRender = render;
+
+  render = function() {
+    previousRender();
+    showAgency();
+  };
+
+  const previousSave = save.onclick;
+
+  save.onclick = async function() {
+    if (!await authorized() || !loaded) return;
+
+    const name = document.getElementById('agencyName')
+      .value.trim();
+
+    const url = document.getElementById('agencyURL')
+      .value.trim();
+
+    const status = document.getElementById('agencyStatus');
+
+    if ((name || url) && (!name || !safeURL(url))) {
+      status.textContent =
+        '事務所名と正しいURLを入力してください。';
+      return;
+    }
+
+    const previous = data.agency;
+    data.agency = {name, url};
+
+    await previousSave.call(save);
+
+    if (document.getElementById('status').textContent
+        === 'クラウド保存完了！') {
+      showAgency();
+      status.textContent = '所属事務所の設定を保存しました。';
+    } else {
+      data.agency = previous;
+      status.textContent = '保存状況を確認してください。';
+    }
+  };
+
+  showAgency();
+})();
+</script>
 </body>
 </html>
