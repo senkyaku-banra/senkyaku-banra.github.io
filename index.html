@@ -833,5 +833,269 @@ renderMedia();
   ready();
 })();
 </script>
+  <script>
+(() => {
+  const defaultsBG = {
+    image:'',
+    enabled:true,
+    count:10,
+    opacity:30,
+    size:100,
+    speed:'normal'
+  };
+
+  let config = {...defaultsBG};
+  let uploading = false;
+  let lastConfig = '';
+
+  const style = document.createElement('style');
+  style.textContent = `
+    body{isolation:isolate}
+    #floatingBanra{
+      position:fixed;
+      inset:0;
+      overflow:hidden;
+      pointer-events:none;
+      z-index:0;
+    }
+    body>header,body>main,body>footer{
+      position:relative;
+      z-index:1;
+    }
+    body>nav{z-index:2}
+    body.floating-active header,
+    body.floating-active section{
+      background:transparent!important;
+    }
+    #floatingBanra img{
+      position:absolute;
+      object-fit:contain;
+      will-change:transform;
+      animation:banraMove infinite linear;
+    }
+    @keyframes banraMove{
+      0%{transform:translate(0,0) rotate(-20deg)}
+      25%{transform:translate(25vw,20vh) rotate(15deg)}
+      50%{transform:translate(-15vw,40vh) rotate(-10deg)}
+      75%{transform:translate(10vw,-20vh) rotate(20deg)}
+      100%{transform:translate(0,0) rotate(-20deg)}
+    }
+    @media(prefers-reduced-motion:reduce){
+      #floatingBanra img{animation:none}
+    }
+  `;
+  document.head.append(style);
+
+  const layer = document.createElement('div');
+  layer.id = 'floatingBanra';
+  layer.setAttribute('aria-hidden','true');
+  document.body.prepend(layer);
+
+  const panel = document.createElement('div');
+  panel.innerHTML = `
+    <h2>🎨 動く背景の設定</h2>
+
+    <label>背景アニメーション</label>
+    <select id="floatEnabled">
+      <option value="true">ON</option>
+      <option value="false">OFF</option>
+    </select>
+
+    <p>背景用の透過画像</p>
+    <img id="floatPreview"
+      style="max-height:120px" hidden>
+
+    <input type="file" id="floatFile"
+      accept="image/png,image/webp">
+
+    <button id="floatUpload" type="button">
+      背景画像を追加・変更
+    </button>
+
+    <p>出現数：<span id="floatCountText"></span>体</p>
+    <input id="floatCount" type="range"
+      min="1" max="20" value="10">
+
+    <p>透明度：<span id="floatOpacityText"></span>%</p>
+    <input id="floatOpacity" type="range"
+      min="5" max="100" value="30">
+
+    <p>大きさ：<span id="floatSizeText"></span>px</p>
+    <input id="floatSize" type="range"
+      min="30" max="200" value="100">
+
+    <p>動く速さ</p>
+    <select id="floatSpeed">
+      <option value="slow">ゆっくり</option>
+      <option value="normal">普通</option>
+      <option value="fast">速い</option>
+    </select>
+
+    <p id="floatStatus"></p>
+  `;
+
+  panel.querySelectorAll('select').forEach(el=>{
+    el.style.cssText =
+      'width:100%;padding:12px;border-radius:8px;font-size:16px';
+  });
+
+  $('editor').insertBefore(panel,$('save'));
+
+  function draw(){
+    const url = safeURL(config.image);
+    const active = config.enabled && !!url;
+    document.body.classList.toggle(
+      'floating-active',active
+    );
+
+    const signature = JSON.stringify(config);
+    if(signature === lastConfig)return;
+    lastConfig = signature;
+
+    layer.replaceChildren();
+    if(!active)return;
+
+    const duration = {
+      slow:30,normal:15,fast:7
+    }[config.speed] || 15;
+
+    const count = Math.max(1,
+      Math.min(20,Number(config.count)||10));
+
+    for(let i=0;i<count;i++){
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = '';
+      img.style.width =
+        config.size*(0.7+Math.random()*0.6)+'px';
+      img.style.left = Math.random()*90+'%';
+      img.style.top = Math.random()*90+'%';
+      img.style.opacity = config.opacity/100;
+      img.style.animationDuration =
+        duration*(0.7+Math.random()*0.6)+'s';
+      img.style.animationDelay =
+        -Math.random()*duration+'s';
+      layer.append(img);
+    }
+  }
+
+  function sync(){
+    $('floatEnabled').value = String(config.enabled);
+    $('floatCount').value = config.count;
+    $('floatOpacity').value = config.opacity;
+    $('floatSize').value = config.size;
+    $('floatSpeed').value = config.speed;
+
+    $('floatCountText').textContent = config.count;
+    $('floatOpacityText').textContent = config.opacity;
+    $('floatSizeText').textContent = config.size;
+
+    const url = safeURL(config.image);
+    $('floatPreview').hidden = !url;
+    if(url)$('floatPreview').src = url;
+
+    draw();
+  }
+
+  function update(){
+    config.enabled = $('floatEnabled').value==='true';
+    config.count = Number($('floatCount').value);
+    config.opacity = Number($('floatOpacity').value);
+    config.size = Number($('floatSize').value);
+    config.speed = $('floatSpeed').value;
+    sync();
+  }
+
+  [
+    'floatEnabled','floatCount','floatOpacity',
+    'floatSize','floatSpeed'
+  ].forEach(id=>{
+    $(id).addEventListener('input',update);
+  });
+
+  $('floatUpload').onclick = async()=>{
+    if(uploading)return;
+    if(!await authorized()||!loaded)return;
+
+    const file = $('floatFile').files[0];
+
+    if(!file){
+      $('floatStatus').textContent =
+        '画像を選択してください。';
+      return;
+    }
+
+    if(!['image/png','image/webp'].includes(file.type)
+      ||file.size>5000000||file.size===0){
+      $('floatStatus').textContent =
+        '5MB以内のPNG・WebP画像を選んでください。';
+      return;
+    }
+
+    uploading = true;
+    $('floatUpload').disabled = true;
+    $('floatStatus').textContent = 'アップロード中...';
+
+    try{
+      const path = crypto.randomUUID()+'.'+
+        file.type.split('/')[1];
+
+      const {error} = await db.storage
+        .from('banra-images').upload(path,file);
+
+      if(error)throw error;
+
+      config.image = db.storage
+        .from('banra-images')
+        .getPublicUrl(path).data.publicUrl;
+
+      sync();
+
+      $('floatStatus').textContent =
+        '画像追加成功！クラウド保存で公開します。';
+
+    }catch(e){
+      $('floatStatus').textContent =
+        '失敗：'+e.message;
+    }finally{
+      uploading = false;
+      $('floatUpload').disabled = false;
+    }
+  };
+
+  const oldRender = render;
+
+  render = function(){
+    oldRender();
+    config = {...defaultsBG,...(data.floatingBG||{})};
+    sync();
+  };
+
+  const oldSave = $('save').onclick;
+
+  $('save').onclick = async function(){
+    if(uploading){
+      $('floatStatus').textContent =
+        '画像のアップロード完了までお待ちください。';
+      return;
+    }
+
+    if(!await authorized()||!loaded)return;
+
+    const previous = data.floatingBG;
+    data.floatingBG = {...config};
+
+    await oldSave();
+
+    if($('status').textContent !==
+      'クラウド保存完了！'){
+      data.floatingBG = previous;
+    }
+  };
+
+  config = {...defaultsBG,...(data.floatingBG||{})};
+  sync();
+})();
+</script>
 </body>
 </html>
